@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>TRUCO - L.B.P.</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body {
+    height:100%;
+    background:#000;
+    color:#fff;
+    font-family:-apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow:hidden;
+    user-select:none;
+    -webkit-user-select:none;
+    touch-action:manipulation;
+  }
+  .hidden { display:none !important; }
+  #app {
+    height:100%;
+    display:flex;
+    flex-direction:column;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  /* ---------- header ---------- */
+  header {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:8px 12px;
+    border-bottom:1px solid #444;
+    flex:0 0 auto;
+    gap:8px;
+  }
+  header h1 { font-size:15px; font-weight:700; letter-spacing:2px; white-space:nowrap; }
+  .hbtns { display:flex; gap:8px; align-items:center; }
+  .hbtn {
+    background:#000;
+    color:#fff;
+    border:1px solid #666;
+    border-radius:6px;
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:1px;
+    padding:6px 10px;
+    cursor:pointer;
+  }
+  #live {
+    font-size:10px;
+    letter-spacing:1px;
+    color:#fff;
+    border:1px solid #444;
+    padding:5px 8px;
+    border-radius:6px;
+    white-space:nowrap;
+  }
+  #live.dim { color:#555; }
+
+  /* ---------- board ---------- */
+  main { flex:1 1 auto; display:flex; min-height:0; position:relative; }
+  main::before {
+    content:"";
+    position:absolute;
+    left:50%; top:0; bottom:0;
+    width:2px;
+    background:#fff;
+    transform:translateX(-50%);
+  }
+  .team { flex:1 1 0; display:flex; flex-direction:column; min-width:0; }
+  .tname {
+    text-align:center;
+    font-size:16px;
+    font-weight:800;
+    letter-spacing:2px;
+    padding:10px 4px 2px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    cursor:pointer;
+  }
+  .tplayers {
+    text-align:center;
+    font-size:10px;
+    letter-spacing:1px;
+    color:#888;
+    padding:0 4px 4px;
+    min-height:14px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .halves { flex:1 1 auto; display:flex; flex-direction:column; min-height:0; position:relative; }
+  .half { flex:1 1 0; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding:4px 0; min-height:0; }
+  .half svg { flex:1 1 auto; max-height:100%; }
+
+  /* divisoria buenas/malas */
+  .half + .half { border-top:2px solid #fff; }
+  /* partido a 15: una sola cancha, sin buenas/malas */
+  body.a15 .half + .half, body.a15 .hlabel { display:none; }
+
+  .hlabel { font-size:10px; letter-spacing:3px; color:#666; padding:2px 0; flex:0 0 auto; }
+  .score {
+    text-align:center;
+    font-size:34px;
+    font-weight:800;
+    font-variant-numeric:tabular-nums;
+    padding:2px 0 6px;
+    flex:0 0 auto;
+  }
+
+  /* ---------- controls ---------- */
+  .ctrl { display:flex; gap:10px; padding:0 10px 12px; flex:0 0 auto; }
+  .btn {
+    border:2px solid #fff;
+    background:#000;
+    color:#fff;
+    border-radius:12px;
+    font-weight:800;
+    cursor:pointer;
+    line-height:1;
+  }
+  .btn:active { background:#fff; color:#000; }
+  .plus  { flex:3; font-size:40px; padding:18px 0; }
+  .minus { flex:1; font-size:26px; padding:18px 0; border-color:#666; color:#aaa; }
+
+  /* ---------- modo espectador ---------- */
+  body.spect .ctrl, body.spect #btnMenu, body.spect #btnAgain, body.spect #btnFix { display:none; }
+  body.spect .tname { pointer-events:none; }
+
+  /* ---------- overlays ---------- */
+  .ov {
+    position:fixed; inset:0;
+    background:#000;
+    display:none;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:14px;
+    z-index:20;
+    padding:24px 20px;
+    text-align:center;
+  }
+  .ov.show { display:flex; }
+  .ov.scrolly { justify-content:flex-start; overflow-y:auto; }
+  .ovtitle { font-size:14px; font-weight:700; letter-spacing:4px; color:#aaa; }
+  .mbtn {
+    width:100%; max-width:340px;
+    border:1px solid #fff;
+    background:#000; color:#fff;
+    font-size:15px; font-weight:700; letter-spacing:1px;
+    padding:14px; border-radius:10px; cursor:pointer;
+  }
+  .mbtn:active { background:#fff; color:#000; }
+  .mbtn.warn { border-color:#666; color:#aaa; }
+  .hint { font-size:13px; color:#888; line-height:1.5; max-width:320px; }
+
+  /* ganador */
+  #win { z-index:30; gap:18px; }
+  #win .wmsg  { font-size:18px; letter-spacing:4px; color:#aaa; }
+  #win .wname { font-size:34px; font-weight:800; letter-spacing:2px; word-break:break-word; }
+  #winPlayers { font-size:13px; letter-spacing:1px; color:#888; }
+  #winNote { font-size:12px; color:#666; }
+  #btnAgain { font-size:18px; padding:16px 28px; max-width:340px; }
+  #btnFix { max-width:340px; }
+
+  /* compartir */
+  #qrbox { background:#fff; padding:14px; border-radius:10px; line-height:0; }
+  #shurl { font-size:11px; color:#888; word-break:break-all; max-width:320px; }
+
+  /* jugadores */
+  #lrows { width:100%; max-width:340px; display:flex; flex-direction:column; gap:8px; max-height:45vh; overflow-y:auto; }
+  .lrow { display:flex; align-items:center; gap:6px; width:100%; }
+  .lrow .nm { flex:1; text-align:left; font-weight:700; letter-spacing:1px; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sbtn {
+    border:1px solid #666; background:#000; color:#888;
+    border-radius:8px; padding:9px 10px; font-weight:700; cursor:pointer; font-size:11px; letter-spacing:1px;
+  }
+  .sbtn.on { border-color:#fff; color:#000; background:#fff; }
+  .xbtn { border:none; background:#000; color:#555; font-size:16px; padding:6px; cursor:pointer; }
+  .laddrow { display:flex; gap:8px; width:100%; max-width:340px; }
+  #lname {
+    background:#000; border:1px solid #666; color:#fff;
+    padding:11px; border-radius:8px; flex:1; font-size:16px; letter-spacing:1px; text-transform:uppercase; min-width:0;
+  }
+  #lname::placeholder { color:#555; }
+
+  /* estadísticas */
+  #statsBody { width:100%; max-width:360px; }
+  .sh { letter-spacing:3px; font-size:11px; color:#888; margin:16px 0 6px; font-weight:700; text-align:left; }
+  #statsBody table { width:100%; border-collapse:collapse; font-size:13px; }
+  #statsBody th, #statsBody td { padding:6px 4px; border-bottom:1px solid #222; text-align:left; font-variant-numeric:tabular-nums; }
+  #statsBody th { color:#666; font-size:10px; letter-spacing:1px; }
+  #statsBody .r { text-align:right; }
+  .hrow { font-size:12px; color:#aaa; padding:5px 0; border-bottom:1px solid #1a1a1a; text-align:left; }
+  .hrow b { color:#fff; }
+  .rec { font-size:13px; color:#aaa; padding:4px 0; text-align:left; line-height:1.5; }
+  .rec b { color:#fff; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>TRUCO - L.B.P.</h1>
+    <div class="hbtns">
+      <span id="live" class="hidden"></span>
+      <button id="btnMenu" class="hbtn">MENÚ</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="team" id="teamA">
+      <div class="tname" data-t="a">NOSOTROS</div>
+      <div class="tplayers" data-p="a"></div>
+      <div class="halves">
+        <div class="half"><div class="hlabel">MALAS</div><svg data-h="a-malas"></svg></div>
+        <div class="half"><div class="hlabel">BUENAS</div><svg data-h="a-buenas"></svg></div>
+      </div>
+      <div class="score" data-s="a">0</div>
+      <div class="ctrl">
+        <button class="btn minus" data-add="a:-1">&minus;</button>
+        <button class="btn plus"  data-add="a:1">+</button>
+      </div>
+    </section>
+    <section class="team" id="teamB">
+      <div class="tname" data-t="b">ELLOS</div>
+      <div class="tplayers" data-p="b"></div>
+      <div class="halves">
+        <div class="half"><div class="hlabel">MALAS</div><svg data-h="b-malas"></svg></div>
+        <div class="half"><div class="hlabel">BUENAS</div><svg data-h="b-buenas"></svg></div>
+      </div>
+      <div class="score" data-s="b">0</div>
+      <div class="ctrl">
+        <button class="btn plus"  data-add="b:1">+</button>
+        <button class="btn minus" data-add="b:-1">&minus;</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ganador -->
+<div id="win" class="ov">
+  <div class="wmsg">GANARON</div>
+  <div class="wname" id="winName"></div>
+  <div id="winPlayers"></div>
+  <div id="winNote"></div>
+  <button id="btnAgain" class="mbtn">NUEVA PARTIDA</button>
+  <button id="btnFix" class="mbtn warn">CORREGIR (&minus;1)</button>
+</div>
+
+<!-- menú -->
+<div id="menu" class="ov">
+  <div class="ovtitle">MENÚ</div>
+  <button class="mbtn" id="mShare">COMPARTIR EN VIVO</button>
+  <button class="mbtn" id="mStatsMode">ESTADÍSTICAS: OFF</button>
+  <button class="mbtn" id="mLineup">JUGADORES</button>
+  <button class="mbtn" id="mStatsView">VER ESTADÍSTICAS</button>
+  <button class="mbtn" id="mTarget">JUGAR A 15</button>
+  <button class="mbtn" id="mWake">PANTALLA: SIEMPRE ON</button>
+  <button class="mbtn warn" id="mReset">BORRAR PARTIDA</button>
+  <button class="mbtn" id="mClose">CERRAR</button>
+</div>
+
+<!-- compartir -->
+<div id="share" class="ov">
+  <div class="ovtitle">SEGUÍ LA PARTIDA</div>
+  <div id="qrbox"></div>
+  <div id="shurl"></div>
+  <div class="hint">El otro escanea el QR con la cámara del teléfono y ve el tablero en vivo. No instala nada. Los dos necesitan internet.</div>
+  <button class="mbtn warn" id="shStop">DEJAR DE COMPARTIR</button>
+  <button class="mbtn" id="shClose">CERRAR</button>
+</div>
+
+<!-- jugadores -->
+<div id="lineup" class="ov">
+  <div class="ovtitle">JUGADORES DE ESTA PARTIDA</div>
+  <div class="hint">Marcá en qué equipo juega cada uno. Sin marcar = afuera esta partida.</div>
+  <div id="lrows"></div>
+  <div class="laddrow">
+    <input id="lname" placeholder="NOMBRE" maxlength="12" autocomplete="off">
+    <button class="mbtn" id="lAdd" style="width:auto">AGREGAR</button>
+  </div>
+  <button class="mbtn" id="lDone">LISTO</button>
+</div>
+
+<!-- estadísticas -->
+<div id="stats" class="ov scrolly">
+  <div class="ovtitle" style="margin-top:8px">ESTADÍSTICAS</div>
+  <div id="statsBody"></div>
+  <button class="mbtn warn" id="stClear">BORRAR HISTORIAL</button>
+  <button class="mbtn" id="stClose">CERRAR</button>
+</div>
+
+<script src="qrcode.min.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+/* ---------------- modo espectador ---------------- */
+const VER = new URLSearchParams(location.search).get("ver");
+const SPECT = !!VER;
+if (SPECT) document.body.classList.add("spect");
+
+/* ---------------- estado ---------------- */
+const KEY = "truco-anotador", KEYST = "truco-lbp-stats";
+const DEF = { a:{name:"NOSOTROS",pts:0}, b:{name:"ELLOS",pts:0}, target:30,
+              done:false, recorded:false, statsOn:false, lineup:{a:[],b:[]}, share:null };
+let S = JSON.parse(JSON.stringify(DEF));
+try {
+  const v = JSON.parse(localStorage.getItem(KEY));
+  if (v && v.a && v.b) S = { ...S, ...v,
+    a:{...DEF.a, ...v.a}, b:{...DEF.b, ...v.b},
+    lineup:{ a:[], b:[], ...(v.lineup || {}) } };
+} catch(e){}
+
+let ST = { roster:[], hist:[] };
+try {
+  const v = JSON.parse(localStorage.getItem(KEYST));
+  if (v) ST = { roster: v.roster || [], hist: v.hist || [] };
+} catch(e){}
+
+function save(){ if (!SPECT) localStorage.setItem(KEY, JSON.stringify(S)); }
+function saveST(){ if (!SPECT) localStorage.setItem(KEYST, JSON.stringify(ST)); }
+function winner(){ return S.a.pts >= S.target ? "a" : S.b.pts >= S.target ? "b" : null; }
+
+/* ---------------- palotes ----------------
+   Cada grupo de 5: cuadradito de 4 lados + diagonal. */
+const STROKES = sz => [
+  [0,0, 0,sz], [0,0, sz,0], [sz,0, sz,sz], [0,sz, sz,sz], [0,sz, sz,0],
+];
+function renderHalf(svg, pts, maxPts){
+  const groups = Math.ceil(maxPts / 5);
+  const SZ = 52, GAP = 26, PAD = 8;
+  const W = SZ + PAD*2, H = groups*SZ + (groups-1)*GAP + PAD*2;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  let out = "";
+  const st = STROKES(SZ);
+  for (let g = 0; g < groups; g++){
+    const done = Math.max(0, Math.min(5, pts - g*5));
+    const oy = PAD + g*(SZ+GAP);
+    for (let i = 0; i < done; i++){
+      const [x1,y1,x2,y2] = st[i];
+      out += `<line x1="${PAD+x1}" y1="${oy+y1}" x2="${PAD+x2}" y2="${oy+y2}"
+              stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>`;
+    }
+  }
+  svg.innerHTML = out;
+}
+
+/* ---------------- render ---------------- */
+const svgs = {};
+document.querySelectorAll("svg[data-h]").forEach(el => svgs[el.dataset.h] = el);
+
+function render(){
+  const single = S.target === 15;          // a 15 no hay buenas/malas
+  document.body.classList.toggle("a15", single);
+  const half = single ? S.target : S.target / 2;
+  for (const t of ["a","b"]){
+    const pts = S[t].pts;
+    renderHalf(svgs[t+"-malas"],  Math.min(pts, half), half);
+    renderHalf(svgs[t+"-buenas"], Math.max(0, pts - half), half);
+    document.querySelector(`[data-s="${t}"]`).textContent = pts;
+    document.querySelector(`[data-t="${t}"]`).textContent = S[t].name;
+    document.querySelector(`[data-p="${t}"]`).textContent =
+      S.statsOn && S.lineup[t].length ? S.lineup[t].join(" · ") : "";
+  }
+  if (!SPECT){
+    const live = $("#live");
+    live.classList.toggle("hidden", !S.share);
+    live.textContent = "● COMPARTIENDO";
+  }
+  publish();
+}
+
+function syncWin(){
+  const w = winner();
+  $("#win").classList.toggle("show", !!w);
+  if (w){
+    $("#winName").textContent = S[w].name;
+    $("#winPlayers").textContent = S.statsOn && S.lineup[w].length ? S.lineup[w].join(" · ") : "";
+    $("#winNote").textContent =
+      (!SPECT && S.statsOn && !S.recorded) ? "(no se guardó en estadísticas: faltan jugadores)" : "";
+  }
+}
+
+/* ---------------- puntos ---------------- */
+function afterChange(){
+  const w = winner();
+  if (w && !S.done){
+    S.done = true;
+    S.recorded = recordMatch(w);
+    if (navigator.vibrate) navigator.vibrate([80,60,80]);
+  }
+  if (!w){ S.done = false; S.recorded = false; }
+  render(); syncWin(); save();
+}
+
+document.querySelectorAll("[data-add]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const [t, d] = btn.dataset.add.split(":");
+    S[t].pts = Math.max(0, Math.min(S.target, S[t].pts + Number(d)));
+    if (navigator.vibrate && d > 0) navigator.vibrate(15);
+    afterChange();
+  });
+});
+
+document.querySelectorAll(".tname").forEach(el => {
+  el.addEventListener("click", () => {
+    const t = el.dataset.t;
+    const name = prompt("Nombre del equipo:", S[t].name);
+    if (name && name.trim()) { S[t].name = name.trim().toUpperCase().slice(0,14); render(); save(); }
+  });
+});
+
+function newGame(){
+  S.a.pts = 0; S.b.pts = 0; S.done = false; S.recorded = false;
+  render(); syncWin(); save();
+}
+$("#btnAgain").addEventListener("click", newGame);
+
+$("#btnFix").addEventListener("click", () => {
+  const w = winner(); if (!w) return;
+  if (S.recorded){ ST.hist.pop(); saveST(); }
+  S.done = false; S.recorded = false;
+  S[w].pts = Math.max(0, S[w].pts - 1);
+  render(); syncWin(); save();
+});
+
+/* ---------------- menú ---------------- */
+function openMenu(){
+  $("#mStatsMode").textContent = "ESTADÍSTICAS: " + (S.statsOn ? "ON" : "OFF");
+  $("#mLineup").classList.toggle("hidden", !S.statsOn);
+  $("#mTarget").textContent = "JUGAR A " + (S.target === 30 ? 15 : 30);
+  $("#mWake").textContent = "PANTALLA: " + (wakeLock ? "SIEMPRE ON" : "NORMAL");
+  $("#mShare").textContent = S.share ? "VER QR (COMPARTIENDO)" : "COMPARTIR EN VIVO";
+  $("#menu").classList.add("show");
+}
+const closeMenu = () => $("#menu").classList.remove("show");
+$("#btnMenu").addEventListener("click", openMenu);
+$("#mClose").addEventListener("click", closeMenu);
+
+$("#mReset").addEventListener("click", () => {
+  closeMenu();
+  if (S.a.pts === 0 && S.b.pts === 0) return;
+  if (confirm("¿Borrar la partida y arrancar de nuevo?")) newGame();
+});
+
+$("#mTarget").addEventListener("click", () => {
+  const next = S.target === 30 ? 15 : 30;
+  if (S.a.pts > 0 || S.b.pts > 0){
+    if (!confirm(`¿Cambiar a partido a ${next}? Se borra la partida actual.`)) return;
+    S.a.pts = 0; S.b.pts = 0; S.done = false; S.recorded = false;
+  }
+  S.target = next;
+  closeMenu();
+  render(); syncWin(); save();
+});
+
+/* ---------------- estadísticas: modo + jugadores ---------------- */
+$("#mStatsMode").addEventListener("click", () => {
+  S.statsOn = !S.statsOn;
+  save(); render();
+  if (S.statsOn){ closeMenu(); openLineup(); }
+  else $("#mStatsMode").textContent = "ESTADÍSTICAS: OFF";
+  $("#mLineup").classList.toggle("hidden", !S.statsOn);
+});
+
+$("#mLineup").addEventListener("click", () => { closeMenu(); openLineup(); });
+
+function openLineup(){ renderLineup(); $("#lineup").classList.add("show"); }
+
+function renderLineup(){
+  $("#lrows").innerHTML = ST.roster.map(n => {
+    const inA = S.lineup.a.includes(n), inB = S.lineup.b.includes(n);
+    return `<div class="lrow">
+      <button class="sbtn ${inA?'on':''}" data-side="a" data-n="${esc(n)}">NOS</button>
+      <span class="nm">${esc(n)}</span>
+      <button class="sbtn ${inB?'on':''}" data-side="b" data-n="${esc(n)}">ELLOS</button>
+      <button class="xbtn" data-del="${esc(n)}">&#10005;</button>
+    </div>`;
+  }).join("") || `<div class="hint">Todavía no hay jugadores. Agregalos abajo.</div>`;
+}
+
+$("#lrows").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.del !== undefined && b.dataset.del !== ""){
+    const n = b.dataset.del;
+    if (!confirm(`¿Quitar a ${n} de la lista?`)) return;
+    ST.roster = ST.roster.filter(x => x !== n);
+    S.lineup.a = S.lineup.a.filter(x => x !== n);
+    S.lineup.b = S.lineup.b.filter(x => x !== n);
+    saveST(); save(); renderLineup();
+    return;
+  }
+  const { side, n } = b.dataset;
+  if (!side || !n) return;
+  const was = S.lineup[side].includes(n);
+  S.lineup.a = S.lineup.a.filter(x => x !== n);
+  S.lineup.b = S.lineup.b.filter(x => x !== n);
+  if (!was) S.lineup[side].push(n);   // tocar de nuevo = queda afuera
+  save(); renderLineup();
+});
+
+function addPlayer(){
+  const n = $("#lname").value.trim().toUpperCase().slice(0,12);
+  if (!n) return;
+  if (!ST.roster.includes(n)){ ST.roster.push(n); saveST(); }
+  $("#lname").value = "";
+  renderLineup();
+}
+$("#lAdd").addEventListener("click", addPlayer);
+$("#lname").addEventListener("keydown", e => { if (e.key === "Enter") addPlayer(); });
+
+$("#lDone").addEventListener("click", () => {
+  $("#lineup").classList.remove("show");
+  render(); save();
+});
+
+/* ---------------- registro de partidas ---------------- */
+function recordMatch(w){
+  if (SPECT || !S.statsOn) return false;
+  if (!S.lineup.a.length || !S.lineup.b.length) return false;
+  ST.hist.push({
+    t: Date.now(), target: S.target,
+    na: [...S.lineup.a], nb: [...S.lineup.b],
+    pa: S.a.pts, pb: S.b.pts, w
+  });
+  saveST();
+  return true;
+}
+
+/* ---------------- resumen de estadísticas ---------------- */
+function statsHTML(){
+  const H = ST.hist;
+  if (!H.length) return `<div class="hint" style="margin:20px auto">Todavía no hay partidas guardadas.<br><br>
+    Activá <b>ESTADÍSTICAS</b> en el menú, cargá los jugadores de cada partida,
+    y los resultados se guardan solos cuando alguien llega al puntaje.</div>`;
+
+  const P = new Map(), T = new Map();
+  let sumD = 0, maxM = null, minM = null;
+  for (const m of H){
+    const diff = Math.abs(m.pa - m.pb);
+    sumD += diff;
+    if (!maxM || diff > Math.abs(maxM.pa - maxM.pb)) maxM = m;
+    if (!minM || diff < Math.abs(minM.pa - minM.pb)) minM = m;
+    for (const [side, arr] of [["a", m.na], ["b", m.nb]]){
+      const won = m.w === side;
+      for (const n of arr){
+        const p = P.get(n) || { pj:0, pg:0 };
+        p.pj++; if (won) p.pg++;
+        P.set(n, p);
+      }
+      const k = [...arr].sort().join(" + ");
+      const t = T.get(k) || { pj:0, pg:0 };
+      t.pj++; if (won) t.pg++;
+      T.set(k, t);
+    }
+  }
+  const tableRows = map => [...map.entries()]
+    .sort((x, y) => y[1].pg - x[1].pg || y[1].pj - x[1].pj)
+    .map(([n, v]) => `<tr><td>${esc(n)}</td><td class="r">${v.pj}</td><td class="r">${v.pg}</td>
+      <td class="r">${Math.round(v.pg*100/v.pj)}%</td></tr>`).join("");
+  const fD = t => new Date(t).toLocaleDateString("es-AR", { day:"2-digit", month:"2-digit" });
+  const mLine = m => {
+    const wa = m.w === "a";
+    const wN = (wa ? m.na : m.nb).join(" + "), lN = (wa ? m.nb : m.na).join(" + ");
+    const wP = wa ? m.pa : m.pb, lP = wa ? m.pb : m.pa;
+    return `${esc(wN)} <b>${wP}&ndash;${lP}</b> ${esc(lN)} &middot; ${fD(m.t)}`;
+  };
+  const histRows = [...H].reverse().slice(0, 20).map(m => `<div class="hrow">${mLine(m)}</div>`).join("");
+
+  return `
+    <div class="sh">PARTIDAS GUARDADAS: ${H.length}</div>
+    <div class="sh">JUGADORES</div>
+    <table><tr><th>JUGADOR</th><th class="r">JUG</th><th class="r">GAN</th><th class="r">%</th></tr>${tableRows(P)}</table>
+    <div class="sh">EQUIPOS / PAREJAS</div>
+    <table><tr><th>EQUIPO</th><th class="r">JUG</th><th class="r">GAN</th><th class="r">%</th></tr>${tableRows(T)}</table>
+    <div class="sh">RÉCORDS</div>
+    <div class="rec">Mayor paliza: <b>${Math.abs(maxM.pa - maxM.pb)} pts</b> &mdash; ${mLine(maxM)}</div>
+    <div class="rec">Más peleado: <b>${Math.abs(minM.pa - minM.pb)} pts</b> &mdash; ${mLine(minM)}</div>
+    <div class="rec">Diferencia promedio: <b>${(sumD / H.length).toFixed(1)} pts</b></div>
+    <div class="sh">HISTORIAL (últimas ${Math.min(H.length, 20)})</div>
+    ${histRows}`;
+}
+
+$("#mStatsView").addEventListener("click", () => {
+  closeMenu();
+  $("#statsBody").innerHTML = statsHTML();
+  $("#stats").classList.add("show");
+});
+$("#stClose").addEventListener("click", () => $("#stats").classList.remove("show"));
+$("#stClear").addEventListener("click", () => {
+  if (!ST.hist.length) return;
+  if (!confirm(`¿Borrar el historial (${ST.hist.length} partidas)? Los jugadores quedan cargados.`)) return;
+  ST.hist = [];
+  saveST();
+  $("#statsBody").innerHTML = statsHTML();
+});
+
+/* ---------------- compartir en vivo (ntfy.sh) ---------------- */
+const topicUrl = c => "https://ntfy.sh/truco-lbp-" + c;
+let pubT = null;
+function snapshot(){
+  return { a:{name:S.a.name, pts:S.a.pts}, b:{name:S.b.name, pts:S.b.pts},
+           target:S.target, lu: S.statsOn ? S.lineup : null };
+}
+function publish(now){
+  if (SPECT || !S.share) return;
+  clearTimeout(pubT);
+  pubT = setTimeout(() => {
+    fetch(topicUrl(S.share), { method:"POST", body: JSON.stringify(snapshot()) }).catch(()=>{});
+  }, now ? 0 : 300);
+}
+function genCode(){
+  const AB = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from(crypto.getRandomValues(new Uint8Array(6))).map(x => AB[x % 32]).join("");
+}
+function qrSvg(text, size){
+  const qr = qrcode(0, "M");
+  qr.addData(text); qr.make();
+  const n = qr.getModuleCount();
+  let p = "";
+  for (let r = 0; r < n; r++)
+    for (let c = 0; c < n; c++)
+      if (qr.isDark(r, c)) p += `M${c} ${r}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" width="${size}" height="${size}"
+    shape-rendering="crispEdges"><path d="${p}" fill="#000"/></svg>`;
+}
+function openShare(){
+  const url = location.origin + location.pathname + "?ver=" + S.share;
+  let q = "";
+  try { q = qrSvg(url, 220); } catch(e){}
+  $("#qrbox").innerHTML = q;
+  $("#qrbox").classList.toggle("hidden", !q);
+  $("#shurl").textContent = url;
+  $("#share").classList.add("show");
+}
+$("#mShare").addEventListener("click", () => {
+  closeMenu();
+  if (!S.share){ S.share = genCode(); save(); }
+  openShare();
+  render();
+  publish(true);
+});
+$("#shClose").addEventListener("click", () => $("#share").classList.remove("show"));
+$("#shStop").addEventListener("click", () => {
+  S.share = null;
+  save(); render();
+  $("#share").classList.remove("show");
+});
+
+/* ---------------- espectador: suscripción ---------------- */
+function setLive(ok, txt){
+  const el = $("#live");
+  el.classList.remove("hidden");
+  el.classList.toggle("dim", !ok);
+  el.textContent = txt || (ok ? "● EN VIVO" : "CONECTANDO…");
+}
+if (SPECT){
+  setLive(false);
+  const es = new EventSource("https://ntfy.sh/truco-lbp-" + encodeURIComponent(VER) + "/sse?since=12h");
+  es.onmessage = ev => {
+    try {
+      const m = JSON.parse(ev.data);
+      const d = JSON.parse(m.message);
+      if (!d.a || !d.b) return;
+      S.a.name = d.a.name; S.a.pts = d.a.pts;
+      S.b.name = d.b.name; S.b.pts = d.b.pts;
+      S.target = d.target || 30;
+      S.lineup = d.lu || { a:[], b:[] };
+      S.statsOn = !!d.lu;
+      render(); syncWin();
+      setLive(true);
+    } catch(e){}
+  };
+  es.onerror = () => setLive(false);
+}
+
+/* ---------------- wake lock (pantalla encendida) ---------------- */
+let wakeLock = null, wakeWanted = true;
+async function acquireWake(){
+  if (!("wakeLock" in navigator)) return;
+  try {
+    wakeLock = await navigator.wakeLock.request("screen");
+    wakeLock.addEventListener("release", () => { wakeLock = null; });
+  } catch(e){}
+}
+$("#mWake").addEventListener("click", async () => {
+  if (wakeLock){ wakeWanted = false; await wakeLock.release(); }
+  else { wakeWanted = true; await acquireWake(); }
+  $("#mWake").textContent = "PANTALLA: " + (wakeLock ? "SIEMPRE ON" : "NORMAL");
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && wakeWanted && !wakeLock) acquireWake();
+});
+acquireWake();
+
+/* ---------------- service worker ---------------- */
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+
+render();
+syncWin();
+</script>
+</body>
+</html>

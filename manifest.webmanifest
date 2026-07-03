@@ -1,0 +1,14 @@
+{
+  "name": "TRUCO - L.B.P.",
+  "short_name": "TRUCO L.B.P.",
+  "description": "Anotador de truco simple: buenas y malas, nosotros y ellos, palotes de a 5.",
+  "start_url": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
